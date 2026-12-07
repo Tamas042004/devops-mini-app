@@ -42,7 +42,8 @@ jobs:
 
     - name: Alkalmazas elinditasa a Sandboxban
       run: |
-        docker run -d -p 5000:5000 --name active-sandbox-app appointment-app:latest
+        # Elinditjuk az appot a 8000-es porton
+        docker run -d -p 8000:8000 --name active-sandbox-app appointment-app:latest
         echo "Alkalmazas elinditva, varakozas az inicializalasra..."
         sleep 5
 
@@ -50,8 +51,8 @@ jobs:
       run: |
         echo "=== Uzleti funkcio elerhetosegenek ellenorzese ==="
         
-        # Alapveto elérhetőség ellenőrzése a 5000-es porton
-        HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/ || echo "404")
+        # Elérhetőség ellenőrzése a megfelelő 8000-es porton
+        HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/ || echo "404")
         echo "Alkalmazas HTTP valaszkod: $HEALTH_STATUS"
         
         if [ "$HEALTH_STATUS" -eq "200" ] || [ "$HEALTH_STATUS" -eq "302" ]; then
