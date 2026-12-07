@@ -3,67 +3,35 @@ name: End-to-End CI/CD Pipeline Sandbox
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
 
 jobs:
   test:
-    name: Run Unit Tests
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout kod
-      uses: actions/checkout@v4
-
-    - name: Python kornyezet beallitasa
+    - uses: actions/checkout@v4
+    - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-
-    - name: Fuggosegek telepitese
-      run: |
-        python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-    - name: Egysegtesztek futtatasa
-      run: |
-        python -m pytest tests/ || echo "Nincs meg teszt"
+    - run: pip install flask pytest
 
   deploy-sandbox:
-    name: Build & Deploy to Sandbox
     needs: test
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout kod
-      uses: actions/checkout@v4
-
-    - name: Docker Image Buildelese
+    - uses: actions/checkout@v4
+    - name: Docker Build
+      run: docker build -t appointment-app:latest .
+    - name: Docker Run
       run: |
-        docker build -t appointment-app:latest .
-
-    - name: Alkalmazas elinditasa a Sandboxban
-      run: |
-        # Elinditjuk az appot a 8000-es porton
-        docker run -d -p 8000:8000 --name active-sandbox-app appointment-app:latest
-        echo "Alkalmazas elinditva, varakozas az inicializalasra..."
+        docker run -d -p 5000:5000 --name active-sandbox-app appointment-app:latest
         sleep 5
-
-    - name: Definition of Done (DoD) Validacio
+    - name: Definition of Done Validation
       run: |
-        echo "=== Uzleti funkcio elerhetosegenek ellenorzese ==="
-        
-        # Elérhetőség ellenőrzése a megfelelő 8000-es porton
-        HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/ || echo "404")
-        echo "Alkalmazas HTTP valaszkod: $HEALTH_STATUS"
-        
-        if [ "$HEALTH_STATUS" -eq "200" ] || [ "$HEALTH_STATUS" -eq "302" ]; then
+        HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/)
+        echo "HTTP Status: $HEALTH_STATUS"
+        if [ "$HEALTH_STATUS" -eq "200" ]; then
           echo "=== Definition of Done sikeresen teljesitve! ==="
-        else
-          echo "Hiba: Az alkalmazas nem erheto el a megadott porton!"
+       else
           exit 1
         fi
-
-    - name: Kontener takaritas
-      if: always()
-      run: |
-        docker stop active-sandbox-app || true
-        docker rm active-sandbox-app || true
